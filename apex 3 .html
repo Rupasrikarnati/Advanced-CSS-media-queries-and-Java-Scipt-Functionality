@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Task-3: Responsive Quiz + API Fetch</title>
+
+  <style>
+    /* Base styles */
+    :root{
+      --accent: #6f42c1;
+      --accent-dark: #4b2a84;
+      --bg1: linear-gradient(135deg,#fdfbfb 0%, #ebedee 100%);
+      --card: #ffffff;
+      --muted: #667085;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:Inter, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      background: var(--bg1);
+      color:#0f172a;
+      padding:28px;
+      display:flex;
+      justify-content:center;
+      align-items:flex-start;
+      min-height:100vh;
+    }
+
+    .wrap{
+      width:100%;
+      max-width:1000px;
+      display:grid;
+      grid-template-columns: 1fr 380px;
+      gap:24px;
+    }
+
+    /* Header */
+    header{
+      grid-column:1/-1;
+      margin-bottom:6px;
+    }
+    h1{
+      margin:0 0 6px 0;
+      color:var(--accent-dark);
+      font-size:22px;
+    }
+    p.lead{ margin:0; color:var(--muted) }
+
+    /* Card */
+    .card{
+      background:var(--card);
+      border-radius:12px;
+      padding:18px;
+      box-shadow: 0 8px 28px rgba(16,24,40,0.08);
+    }
+
+    /* Quiz column (left) */
+    .quiz .question{
+      margin-bottom:14px;
+      padding:12px;
+      border-radius:10px;
+      background:linear-gradient(180deg,#fbfbff, #f7f6ff);
+      border:1px solid rgba(99,102,241,0.06);
+    }
+    .question h3{ margin:0 0 8px 0; font-size:16px; color:#111827 }
+    .options label{
+      display:flex;
+      align-items:center;
+      gap:10px;
+      padding:8px;
+      border-radius:8px;
+      cursor:pointer;
+      margin-bottom:8px;
+      transition: all .14s ease;
+    }
+    .options input{ width:18px; height:18px; }
+    .options label:hover{ transform:translateX(4px) }
+    .controls{
+      display:flex;
+      gap:10px;
+      margin-top:12px;
+      justify-content:flex-end;
+    }
+
+    button.btn{
+      border:0;
+      padding:10px 14px;
+      border-radius:10px;
+      cursor:pointer;
+      font-weight:600;
+      background:var(--accent);
+      color:white;
+      transition:transform .12s ease, box-shadow .12s ease;
+    }
+    button.btn.secondary{
+      background:#e6e6f7;
+      color:var(--accent-dark);
+    }
+    button.btn:active{ transform:translateY(1px) }
+
+    .result{
+      margin-top:12px;
+      font-weight:700;
+      color:var(--accent-dark);
+      text-align:center;
+      padding:10px 8px;
+      border-radius:8px;
+      background:linear-gradient(180deg, rgba(111,66,193,0.06), rgba(111,66,193,0.03));
+    }
+
+    /* Right column: API / Info */
+    .side .section{ margin-bottom:16px }
+    .side h4{ margin:0 0 8px 0; color:#0f172a }
+    .jokeBox{
+      min-height:72px;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      text-align:center;
+      padding:10px;
+      border-radius:10px;
+      background:linear-gradient(180deg,#fff,#fbfbff);
+      border:1px solid rgba(99,102,241,0.04);
+      color:#0f172a;
+    }
+
+    /* Responsive */
+    @media (max-width:980px){
+      .wrap{ grid-template-columns:1fr; padding:0 8px }
+      .side{ order:2 }
+      .quiz{ order:1 }
+    }
+    @media (max-width:420px){
+      body{ padding:14px }
+      button.btn{ padding:8px 12px; font-size:14px }
+      .options label{ font-size:15px }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="wrap" aria-live="polite">
+    <header>
+      <h1>Advanced Styling & JavaScript — Task 3</h1>
+      <p class="lead">Responsive design + Interactive quiz + Fetch data from API. (Click buttons to interact — results appear below.)</p>
+    </header>
+
+    <!-- LEFT: Quiz -->
+    <section class="card quiz" id="quizCard" aria-labelledby="quizTitle">
+      <h2 id="quizTitle">Interactive Quiz</h2>
+
+      <div id="questionsContainer">
+        <!-- Questions inserted by JS -->
+      </div>
+
+      <div class="controls">
+        <button class="btn secondary" id="resetBtn" type="button">Reset</button>
+        <button class="btn" id="submitBtn" type="button">Submit Answers</button>
+      </div>
+
+      <div id="quizResult" class="result" style="display:none" role="status" aria-live="polite"></div>
+    </section>
+
+    <!-- RIGHT: API Fetch / Info -->
+    <aside class="card side" aria-labelledby="sideTitle">
+      <div class="section">
+        <h4 id="sideTitle">Random Joke (API)</h4>
+        <div class="jokeBox" id="jokeBox">Click <strong>Get Joke</strong> to fetch a joke.</div>
+        <div style="display:flex;gap:10px;margin-top:10px;justify-content:center">
+          <button class="btn" id="getJokeBtn" type="button">Get Joke</button>
+          <button class="btn secondary" id="clearJokeBtn" type="button">Clear</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <h4>How it works</h4>
+        <p style="margin:0;color:var(--muted)">This page uses media queries for responsive layout. The quiz uses JS to collect answers and display score. The joke button fetches from a public API and shows the result inside the page (no popups).</p>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    /*********************
+     * DATA: Questions
+     *********************/
+    const questions = [
+      {
+        id: 1,
+        q: "Which language is primarily used to style web pages?",
+        opts: ["HTML", "CSS", "Python", "Java"],
+        ans: 1 // index of correct option
+      },
+      {
+        id: 2,
+        q: "Which tag is used for an ordered list in HTML?",
+        opts: ["<ul>", "<li>", "<ol>", "<list>"],
+        ans: 2
+      },
+      {
+        id: 3,
+        q: "Which method is used to fetch remote resources in modern JS?",
+        opts: ["ajax()", "fetch()", "get()", "request()"],
+        ans: 1
+      }
+    ];
+
+    /*********************
+     * RENDER QUESTIONS
+     *********************/
+    const questionsContainer = document.getElementById('questionsContainer');
+
+    function renderQuestions(){
+      questionsContainer.innerHTML = ''; // clear
+      questions.forEach((item, idx) => {
+        const qWrap = document.createElement('div');
+        qWrap.className = 'question';
+        qWrap.innerHTML = `
+          <h3>Q${idx+1}. ${escapeHtml(item.q)}</h3>
+          <div class="options" data-qid="${item.id}">
+            ${item.opts.map((opt, i) => `
+              <label>
+                <input type="radio" name="q${item.id}" value="${i}" />
+                <span>${escapeHtml(opt)}</span>
+              </label>
+            `).join('')}
+          </div>
+        `;
+        questionsContainer.appendChild(qWrap);
+      });
+    }
+
+    // helper to avoid simple injection
+    function escapeHtml(str){
+      return String(str)
+        .replaceAll('&','&amp;')
+        .replaceAll('<','&lt;')
+        .replaceAll('>','&gt;');
+    }
+
+    renderQuestions();
+
+    /*********************
+     * QUIZ HANDLERS
+     *********************/
+    const submitBtn = document.getElementById('submitBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const quizResult = document.getElementById('quizResult');
+
+    submitBtn.addEventListener('click', () => {
+      // collect answers
+      let score = 0;
+      let total = questions.length;
+      let unanswered = 0;
+
+      questions.forEach(q => {
+        const selector = `input[name="q${q.id}"]:checked`;
+        const choice = document.querySelector(selector);
+        if (!choice) {
+          unanswered++;
+        } else {
+          const val = parseInt(choice.value, 10);
+          if (val === q.ans) score++;
+        }
+      });
+
+      if (unanswered > 0) {
+        quizResult.style.display = 'block';
+        quizResult.innerText = `Please answer all questions. Unanswered: ${unanswered}`;
+        quizResult.style.background = 'linear-gradient(180deg, rgba(255,230,230,0.6), rgba(255,240,240,0.4))';
+        quizResult.style.color = '#9b2c2c';
+        return;
+      }
+
+      // show result
+      quizResult.style.display = 'block';
+      quizResult.style.background = 'linear-gradient(180deg, rgba(111,66,193,0.08), rgba(111,66,193,0.03))';
+      quizResult.style.color = 'var(--accent-dark)';
+      quizResult.innerText = `You scored ${score} out of ${total} (${Math.round((score/total)*100)}%)`;
+    });
+
+    resetBtn.addEventListener('click', () => {
+      // clear selections and result
+      const inputs = questionsContainer.querySelectorAll('input[type="radio"]');
+      inputs.forEach(i=> i.checked = false);
+      quizResult.style.display = 'none';
+      quizResult.innerText = '';
+    });
+
+    /*********************
+     * JOKE API HANDLERS
+     *********************/
+    const jokeBox = document.getElementById('jokeBox');
+    const getJokeBtn = document.getElementById('getJokeBtn');
+    const clearJokeBtn = document.getElementById('clearJokeBtn');
+
+    getJokeBtn.addEventListener('click', async () => {
+      // friendly UI while loading
+      jokeBox.innerText = 'Loading...';
+      try {
+        // public jokes API (CORS-enabled)
+        const res = await fetch('https://official-joke-api.appspot.com/random_joke');
+        if (!res.ok) throw new Error('Network error');
+        const data = await res.json();
+        // show joke
+        jokeBox.innerHTML = `<div style="line-height:1.3"><strong>${escapeHtml(data.setup)}</strong><br/><span style="opacity:0.9">${escapeHtml(data.punchline)}</span></div>`;
+      } catch (err) {
+        jokeBox.innerText = 'Could not fetch joke. Try again.';
+        console.error('Joke fetch error:', err);
+      }
+    });
+
+    clearJokeBtn.addEventListener('click', () => {
+      jokeBox.innerText = 'Click Get Joke to fetch a joke.';
+    });
+
+    /*********************
+     * Accessibility: keyboard submit (Enter) handling
+     *********************/
+    // If user presses Enter while focused in questions container, submit
+    questionsContainer.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        submitBtn.click();
+      }
+    });
+
+    /*********************
+     * Final note: this is self-contained and should work out-of-the-box
+     *********************/
+  </script>
+</body>
+</html>
